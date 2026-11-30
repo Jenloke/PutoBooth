@@ -1,0 +1,41 @@
+# Submits the site's pages to IndexNow (Bing, Yandex, Naver, Seznam, Yep and the rest) after
+# every production deploy, so those search engines recrawl them soon. Vercel's Git integration
+# reports each deploy to GitHub as a deployment; this runs when a production one succeeds.
+# Google doesn't use IndexNow: it reads the sitemap. See "Search and link previews" in the README.
+name: IndexNow
+
+on:
+  deployment_status:
+  workflow_dispatch:
+
+# A newer deploy makes a pending submission pointless.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    name: Submit pages to IndexNow
+    # Vercel names the environment "Production" or "Production – <project>".
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       startsWith(github.event.deployment.environment, 'Production'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      # No npm ci: the script only uses Node's built-ins.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+
+      # The site's address is "homepage" in package.json; a repository variable SITE_URL overrides it.
+      - name: Submit
+        run: npm run indexnow
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
