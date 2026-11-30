@@ -3,6 +3,7 @@ import { basename, resolve } from "node:path"
 import type { Plugin } from "vite"
 
 import { OG_IMAGE, SITE_PAGES, type SitePage } from "../src/lib/site.ts"
+import { INDEXNOW_KEY, INDEXNOW_KEY_FILE } from "./indexnow.ts"
 import { siteFooter, siteHeader, siteLinks } from "./partials.ts"
 
 /**
@@ -12,7 +13,7 @@ import { siteFooter, siteHeader, siteLinks } from "./partials.ts"
  * - webmaster tools' ownership tags on the home page, from environment variables;
  * - `__SITE_URL__` placeholders (index.html's structured data) become the site's address;
  * - the static pages get the shared head (theme snippet, icons), header and footer;
- * - robots.txt and sitemap.xml are written next to them.
+ * - robots.txt, sitemap.xml and the IndexNow key file are written next to them.
  */
 
 /**
@@ -164,6 +165,7 @@ export function sitePlugin({
     generateBundle() {
       this.emitFile({ type: "asset", fileName: "robots.txt", source: robotsTxt(siteUrl) })
       this.emitFile({ type: "asset", fileName: "sitemap.xml", source: sitemapXml(siteUrl) })
+      this.emitFile({ type: "asset", fileName: INDEXNOW_KEY_FILE, source: INDEXNOW_KEY })
     },
   }
 }
