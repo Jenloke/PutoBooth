@@ -92,10 +92,12 @@ describe("pages", () => {
 
   it("index.html's structured data is valid JSON pointing at the site", () => {
     const html = transformPage(INDEX, HOME, SITE, INDEX)
-    const json = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)?.[1]
-    const data = JSON.parse(json ?? "") as { "@type": string; url: string }
-    expect(data["@type"]).toBe("WebApplication")
-    expect(data.url).toBe(`${SITE}/`)
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(
+      (match) => JSON.parse(match[1]) as { "@type": string; name: string; url: string }
+    )
+    expect(blocks.map((data) => data["@type"])).toEqual(["WebApplication", "WebSite"])
+    for (const data of blocks) expect(data.url).toBe(`${SITE}/`)
+    expect(blocks[1].name).toBe("Photobooth")
   })
 })
 
