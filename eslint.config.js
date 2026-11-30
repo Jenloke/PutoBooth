@@ -23,7 +23,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['*.config.ts', 'tests/**/*.ts', 'e2e/**/*.ts', 'scripts/**/*.mjs'],
+    files: ['*.config.ts', 'tests/**/*.ts', 'e2e/**/*.ts', 'scripts/**/*.{mjs,ts}'],
     languageOptions: {
       globals: globals.node,
     },

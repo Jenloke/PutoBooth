@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "homepage": "https://puto-booth.vercel.app",
   "engines": {
     "node": "22.x"
   },
@@ -17,6 +18,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "icons": "node scripts/generate-icons.mjs",
+    "indexnow": "node scripts/indexnow.ts",
     "format": "prettier --write \"**/*.{ts,tsx}\""
   },
   "dependencies": {

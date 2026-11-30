@@ -1,7 +1,11 @@
 # Continuous integration
 
-GitHub Actions runs one workflow, **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)),
-on every pull request and every push to `main`. It has two jobs that run side by side:
+GitHub Actions runs two workflows. This page covers **CI**
+([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)). The other, **IndexNow**, tells search
+engines about the site's pages after each production deploy (see
+[Search and link previews](../README.md#search-and-link-previews)).
+
+CI runs on every pull request and every push to `main`. It has two jobs that run side by side:
 
 - **Lint, types, unit tests and build:** ESLint, `tsc -b`, the production build and Vitest.
 - **End-to-end tests:** the Playwright suite, in Chromium with a fake camera, against a production

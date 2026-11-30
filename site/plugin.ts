@@ -3,15 +3,17 @@ import { basename, resolve } from "node:path"
 import type { Plugin } from "vite"
 
 import { OG_IMAGE, SITE_PAGES, type SitePage } from "../src/lib/site.ts"
+import { INDEXNOW_KEY, INDEXNOW_KEY_FILE } from "./indexnow.ts"
 import { siteFooter, siteHeader, siteLinks } from "./partials.ts"
 
 /**
  * Build-time SEO for every page in src/lib/site.ts:
  *
  * - canonical URL, Open Graph and Twitter tags, from each page's <title> and description;
+ * - webmaster tools' ownership tags on the home page, from environment variables;
  * - `__SITE_URL__` placeholders (index.html's structured data) become the site's address;
  * - the static pages get the shared head (theme snippet, icons), header and footer;
- * - robots.txt and sitemap.xml are written next to them.
+ * - robots.txt, sitemap.xml and the IndexNow key file are written next to them.
  */
 
 /**
@@ -27,6 +29,28 @@ export function resolveSiteUrl(env: Record<string, string | undefined>): string 
   const url = new URL(raw)
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error(`SITE_URL must be http(s): ${raw}`)
   return url.origin
+}
+
+/** Webmaster tools' ownership tags: the environment variable that holds each token, and the tag's name. */
+export const VERIFICATION_TAGS = {
+  GOOGLE_SITE_VERIFICATION: "google-site-verification",
+  BING_SITE_VERIFICATION: "msvalidate.01",
+  YANDEX_SITE_VERIFICATION: "yandex-verification",
+} as const
+
+/**
+ * Ownership tags for Google Search Console, Bing Webmaster Tools and Yandex Webmaster. A
+ * *.vercel.app site can't be verified through DNS, so it uses each tool's meta tag method. Each
+ * variable takes the token or the whole <meta> tag the tool shows; unset ones add nothing.
+ */
+export function verificationTags(env: Record<string, string | undefined>): string[] {
+  return Object.entries(VERIFICATION_TAGS).flatMap(([variable, name]) => {
+    const raw = env[variable]?.trim()
+    if (!raw) return []
+    const token = /content="([^"]*)"/.exec(raw)?.[1]?.trim() ?? raw
+    if (!/^[\w-]+$/.test(token)) throw new Error(`${variable} isn't a verification token: ${raw}`)
+    return [`<meta name="${name}" content="${token}" />`]
+  })
 }
 
 const escapeAttr = (value: string) =>
@@ -103,7 +127,13 @@ export function sitemapXml(siteUrl: string): string {
   ].join("\n")
 }
 
-export function transformPage(html: string, page: SitePage, siteUrl: string, indexHtml: string): string {
+export function transformPage(
+  html: string,
+  page: SitePage,
+  siteUrl: string,
+  indexHtml: string,
+  verification: readonly string[] = []
+): string {
   const out = html
     .replace("<!-- site:head -->", sharedHead(indexHtml))
     .replace("<!-- site:header -->", siteHeader(page.path))
@@ -111,20 +141,31 @@ export function transformPage(html: string, page: SitePage, siteUrl: string, ind
     .replace("<!-- site:links -->", siteLinks())
     .replaceAll("__SITE_URL__", siteUrl)
   if (!out.includes("</head>")) throw new Error(`${page.file} has no </head>`)
-  return out.replace(/( *)<\/head>/, (_, indent: string) => `${indent}  ${seoTags(out, page, siteUrl)}\n${indent}</head>`)
+  // Webmaster tools look for their ownership tags on the home page.
+  const head = [seoTags(out, page, siteUrl), ...(page.path === "/" ? verification : [])]
+  return out.replace(/( *)<\/head>/, (_, indent: string) => `${indent}  ${head.join("\n    ")}\n${indent}</head>`)
 }
 
-export function sitePlugin({ root, siteUrl }: { root: string; siteUrl: string }): Plugin {
+export function sitePlugin({
+  root,
+  siteUrl,
+  verification = [],
+}: {
+  root: string
+  siteUrl: string
+  verification?: readonly string[]
+}): Plugin {
   const indexHtml = () => readFileSync(resolve(root, "index.html"), "utf8")
   return {
     name: "photobooth-site",
     transformIndexHtml: {
       order: "pre",
-      handler: (html, ctx) => transformPage(html, pageFor(ctx.filename), siteUrl, indexHtml()),
+      handler: (html, ctx) => transformPage(html, pageFor(ctx.filename), siteUrl, indexHtml(), verification),
     },
     generateBundle() {
       this.emitFile({ type: "asset", fileName: "robots.txt", source: robotsTxt(siteUrl) })
       this.emitFile({ type: "asset", fileName: "sitemap.xml", source: sitemapXml(siteUrl) })
+      this.emitFile({ type: "asset", fileName: INDEXNOW_KEY_FILE, source: INDEXNOW_KEY })
     },
   }
 }
