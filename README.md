@@ -54,8 +54,9 @@ setting, and what to do when a check fails.
 ## Deploying to Vercel
 
 The repo is a plain static Vite site: no server functions, and no environment variables are
-needed (optional ones: `SITE_URL`, see [Search and link previews](#search-and-link-previews), and
-the shared booth's, see below). `vercel.json` holds the routes, cache and security headers.
+needed (optional ones: `SITE_URL` and the `*_SITE_VERIFICATION` tags, see
+[Search and link previews](#search-and-link-previews), and the shared booth's, see below).
+`vercel.json` holds the routes, cache and security headers.
 
 ### One-time setup (Git integration)
 
@@ -196,7 +197,20 @@ styled by `site/site.css` with the app's design tokens (`src/styles/theme.css`).
   Local builds use `http://localhost:4173`.
 - **First paint.** `index.html` carries a static copy of the header and a short intro inside
   `#root`. It shows before the JavaScript runs and gives crawlers and link previews real text;
-  React replaces it on start. `index.html` also has `WebApplication` structured data.
+  React replaces it on start. `index.html` also has structured data: `WebApplication` describes
+  the app, and `WebSite` gives Google the site name to show above results instead of the domain.
+- **Ownership tags for webmaster tools.** `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`
+  and `YANDEX_SITE_VERIFICATION`, set in Vercel, each add their tool's `<meta>` tag to the home
+  page. Each takes the token from the tool's meta tag method, or the whole tag. A value that isn't
+  a token fails the build. Another tool is one line in `VERIFICATION_TAGS` (`site/plugin.ts`).
+- **IndexNow.** After every production deploy, `.github/workflows/indexnow.yml` runs
+  `npm run indexnow`, which sends every URL in the live sitemap to IndexNow. The protocol shares
+  each submission with all its participants: Bing, Yandex, Naver, Seznam, Yep, Amazon and the
+  Internet Archive. They then recrawl within hours instead of whenever they get to it. The key in
+  `site/indexnow.ts` is served at `/<key>.txt` to prove the site is ours. It's public by design.
+  The script reads the site's address from `homepage` in `package.json`; a repository variable
+  `SITE_URL` (Settings → Secrets and variables → Actions → Variables) overrides it.
+  `npm run indexnow -- --dry-run` shows what it would send. Google doesn't use IndexNow.
 - **Link previews.** `public/og-image.jpg` (1200×630) is the picture chat apps and social sites
   show for any link to the site, invites included. `npm run icons` renders it. It isn't
   precached, so visitors never download it.
@@ -207,14 +221,36 @@ styled by `site/site.css` with the app's design tokens (`src/styles/theme.css`).
 
 ### After the first production deploy
 
-1. Add the site to [Google Search Console](https://search.google.com/search-console) as a
-   **Domain** property (verified with a DNS TXT record, so the pages need no meta tag), and
-   submit `https://<domain>/sitemap.xml` under **Sitemaps**.
-2. Do the same in [Bing Webmaster Tools](https://www.bing.com/webmasters), which can import the
-   site from Search Console.
-3. In Search Console, run **URL Inspection → Test live URL → View tested page** on `/` and
-   `/shoot-together` to see what Google renders.
-4. Paste a link into a chat to check the preview's picture, title and description.
+1. Add the site to [Google Search Console](https://search.google.com/search-console).
+   - **On `*.vercel.app`**, choose **URL prefix** and enter `https://<project>.vercel.app/`. A
+     Domain property needs a DNS record, and Vercel owns `vercel.app`'s DNS. Under **Other
+     verification methods**, pick **HTML tag** and copy the `content` value. In Vercel, open
+     **Settings → Environment Variables**, add `GOOGLE_SITE_VERIFICATION` with that value for
+     **Production**, and redeploy. Then click **Verify**. Keep the variable: Google checks again
+     from time to time.
+   - **On a custom domain**, choose **Domain** and verify it with the DNS TXT record Search
+     Console shows. No variable is needed.
+2. Under **Sitemaps**, submit `https://<domain>/sitemap.xml`.
+3. Under **URL Inspection**, enter each page in the sitemap and choose **Request indexing**. New
+   sites get indexed in days rather than weeks this way. On `/` and `/shoot-together`, also run
+   **Test live URL → View tested page** to see what Google renders.
+4. In [Bing Webmaster Tools](https://www.bing.com/webmasters), choose **Import from Google Search
+   Console**. If the import fails, add the site by hand, pick the **Meta tag** method and set
+   `BING_SITE_VERIFICATION` as in step 1. Bing's index also feeds Yahoo, DuckDuckGo and Ecosia,
+   which have no submission tools of their own.
+5. Optionally, in [Yandex Webmaster](https://webmaster.yandex.com), add the site, verify it with
+   the **Meta tag** method and `YANDEX_SITE_VERIFICATION`, and submit the sitemap. IndexNow
+   already reaches Yandex. The console adds reports.
+6. In GitHub, open **Actions → IndexNow** and check that the run after the deploy ended with
+   `HTTP 200` or `HTTP 202`. **Run workflow** submits again by hand.
+7. Link to the site from places people already go (the GitHub repo's **Website** field, social
+   posts, communities where people look for a photo booth). Search engines without submission
+   tools, such as Brave Search and Mojeek, find sites by following links, and every engine
+   trusts a site more when others link to it.
+8. Paste a link into a chat to check the preview's picture, title and description.
+
+Search `site:<domain>` on Google, Bing or DuckDuckGo to see which pages each has indexed. Search
+Console's and Bing Webmaster Tools' **Pages** reports explain any that aren't.
 
 ## Measuring and improving
 
