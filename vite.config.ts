@@ -6,7 +6,7 @@ import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
 
-import { resolveSiteUrl, sitePlugin } from "./site/plugin.ts"
+import { resolveSiteUrl, sitePlugin, verificationTags } from "./site/plugin.ts"
 import { SITE_PAGES } from "./src/lib/site.ts"
 
 const root = import.meta.dirname
@@ -16,13 +16,14 @@ export default defineConfig(({ mode }) => {
   // `npm run dev:https`: self-signed HTTPS on the LAN so an iPhone can use the camera.
   const lanHttps = mode === "https"
   const siteUrl = resolveSiteUrl(process.env)
+  const verification = verificationTags(process.env)
 
   return {
     plugins: [
       react(),
       tailwindcss(),
       lanHttps && basicSsl(),
-      sitePlugin({ root, siteUrl }),
+      sitePlugin({ root, siteUrl, verification }),
       VitePWA({
         // Never reload on our own: the app shows a "Reload" toast, and never mid-session.
         registerType: "prompt",

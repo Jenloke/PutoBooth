@@ -9,6 +9,7 @@ import {
   sitemapXml,
   themeScript,
   transformPage,
+  verificationTags,
 } from "../site/plugin.ts"
 import { SITE_PAGES, type SitePage } from "../src/lib/site.ts"
 
@@ -98,6 +99,40 @@ describe("pages", () => {
     expect(blocks.map((data) => data["@type"])).toEqual(["WebApplication", "WebSite"])
     for (const data of blocks) expect(data.url).toBe(`${SITE}/`)
     expect(blocks[1].name).toBe("Photobooth")
+  })
+})
+
+describe("webmaster tools' ownership tags", () => {
+  it("are off unless their variables are set", () => {
+    expect(verificationTags({})).toEqual([])
+    expect(verificationTags({ GOOGLE_SITE_VERIFICATION: "  " })).toEqual([])
+  })
+
+  it("take the token, or the whole tag the tool shows", () => {
+    expect(
+      verificationTags({
+        GOOGLE_SITE_VERIFICATION: " Ab3_x-9QzK1v ",
+        BING_SITE_VERIFICATION: `<meta name="msvalidate.01" content="0F1E2D3C4B5A" />`,
+        YANDEX_SITE_VERIFICATION: "a1b2c3d4e5f6a7b8",
+      })
+    ).toEqual([
+      `<meta name="google-site-verification" content="Ab3_x-9QzK1v" />`,
+      `<meta name="msvalidate.01" content="0F1E2D3C4B5A" />`,
+      `<meta name="yandex-verification" content="a1b2c3d4e5f6a7b8" />`,
+    ])
+  })
+
+  it("refuse anything that isn't a token, so the build fails instead of the verification", () => {
+    expect(() => verificationTags({ GOOGLE_SITE_VERIFICATION: `a" onload="x` })).toThrow()
+    expect(() => verificationTags({ YANDEX_SITE_VERIFICATION: "https://example.com" })).toThrow()
+  })
+
+  it("go on the home page only", () => {
+    const tags = verificationTags({ GOOGLE_SITE_VERIFICATION: "tok123" })
+    expect(transformPage(INDEX, HOME, SITE, INDEX, tags)).toContain(tags[0])
+    const other = SITE_PAGES.find((p) => p.path === "/privacy")!
+    expect(transformPage(read(other.file), other, SITE, INDEX, tags)).not.toContain(tags[0])
+    expect(transformPage(INDEX, HOME, SITE, INDEX)).not.toContain("google-site-verification")
   })
 })
 
